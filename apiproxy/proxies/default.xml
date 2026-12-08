@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ProxyEndpoint name="default">
+    <Description>API de clientes: GET /customers, GET /customers/{id}, POST /customers</Description>
+    <!-- Los RaiseFault ya traen su cuerpo JSON -->
+    <DefaultFaultRule name="default-fault">
+        <Step>
+            <Name>AM-FaultResponse</Name>
+            <Condition>fault.name != "RaiseFault"</Condition>
+        </Step>
+        <Step>
+            <Name>AM-SetCommonHeaders</Name>
+        </Step>
+        <AlwaysEnforce>true</AlwaysEnforce>
+    </DefaultFaultRule>
+    <PreFlow name="PreFlow">
+        <Request>
+            <Step>
+                <Name>AM-CorrelationId</Name>
+            </Step>
+            <Step>
+                <Name>SA-SpikeArrest</Name>
+            </Step>
+            <Step>
+                <Name>VA-VerifyAPIKey</Name>
+            </Step>
+            <Step>
+                <Name>KVM-GetQuotaConfig</Name>
+            </Step>
+            <Step>
+                <Name>Q-Quota</Name>
+            </Step>
+        </Request>
+        <Response/>
+    </PreFlow>
+    <Flows>
+        <Flow name="listCustomers">
+            <Description>Lista clientes (paginado: page, size)</Description>
+            <Request>
+                <Step>
+                    <Name>AM-SetPagination</Name>
+                </Step>
+                <Step>
+                    <Name>RF-InvalidRequest</Name>
+                    <Condition>!(pagination.page ~~ "[1-9][0-9]{0,3}") or !(pagination.size ~~ "[1-9]|[1-4][0-9]|50")</Condition>
+                </Step>
+            </Request>
+            <Response/>
+            <Condition>(proxy.pathsuffix MatchesPath "/customers") and (request.verb = "GET")</Condition>
+        </Flow>
+        <Flow name="getCustomer">
+            <Description>Obtiene cliente por id</Description>
+            <Request>
+                <Step>
+                    <Name>EV-CustomerId</Name>
+                </Step>
+                <Step>
+                    <Name>RF-InvalidRequest</Name>
+                    <Condition>!(customer.id ~~ "[A-Za-z0-9-]{1,36}")</Condition>
+                </Step>
+            </Request>
+            <Response/>
+            <Condition>(proxy.pathsuffix MatchesPath "/customers/*") and (request.verb = "GET")</Condition>
+        </Flow>
+        <Flow name="createCustomer">
+            <Description>Crea cliente (valida payload)</Description>
+            <Request>
+                <Step>
+                    <Name>RF-UnsupportedMediaType</Name>
+                    <Condition>!(request.header.content-type ~~ "application/json(\s*;.*)?")</Condition>
+                </Step>
+                <Step>
+                    <Name>RF-PayloadTooLarge</Name>
+                    <Condition>(request.header.content-length = null) or (request.header.content-length > 2048)</Condition>
+                </Step>
+                <Step>
+                    <Name>JTP-CustomerPayload</Name>
+                    <Condition>request.content != null</Condition>
+                </Step>
+                <Step>
+                    <Name>EV-CustomerPayload</Name>
+                    <Condition>request.content != null</Condition>
+                </Step>
+                <!-- Dividida por apigeelint CC004 -->
+                <Step>
+                    <Name>RF-InvalidCustomer</Name>
+                    <Condition>jsonattack.JTP-CustomerPayload.failed = true</Condition>
+                </Step>
+                <Step>
+                    <Name>RF-InvalidCustomer</Name>
+                    <Condition>!(customer.nombre ~~ ".{1,100}") or !(customer.documento ~~ "[0-9]{5,20}")</Condition>
+                </Step>
+                <Step>
+                    <Name>RF-InvalidCustomer</Name>
+                    <Condition>!(customer.segmento ~~ ".{1,30}") or !(customer.correo ~~ ".{1,100}")</Condition>
+                </Step>
+                <Step>
+                    <Name>RF-InvalidCustomer</Name>
+                    <Condition>!(customer.correo ~~ "[^@\s]+@[^@\s]+\.[^@\s]+")</Condition>
+                </Step>
+            </Request>
+            <Response/>
+            <Condition>(proxy.pathsuffix MatchesPath "/customers") and (request.verb = "POST")</Condition>
+        </Flow>
+        <Flow name="notFound">
+            <Description>Cualquier otro recurso o metodo</Description>
+            <Request>
+                <Step>
+                    <Name>RF-NotFound</Name>
+                </Step>
+            </Request>
+            <Response/>
+        </Flow>
+    </Flows>
+    <PostFlow name="PostFlow">
+        <Request/>
+        <Response>
+            <Step>
+                <Name>AM-SetCommonHeaders</Name>
+            </Step>
+        </Response>
+    </PostFlow>
+    <HTTPProxyConnection>
+        <BasePath>/poc-customers/v1</BasePath>
+    </HTTPProxyConnection>
+    <RouteRule name="default">
+        <TargetEndpoint>default</TargetEndpoint>
+    </RouteRule>
+</ProxyEndpoint>

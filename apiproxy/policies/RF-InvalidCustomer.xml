@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RaiseFault continueOnError="false" enabled="true" name="RF-InvalidCustomer">
+    <DisplayName>RF-InvalidCustomer</DisplayName>
+    <FaultResponse>
+        <Set>
+            <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{
+  "error": {
+    "status": 400,
+    "code": "INVALID_CUSTOMER",
+    "message": "Payload invalido: nombre (1-100), documento (5-20 digitos), segmento (1-30) y correo valido son obligatorios",
+    "correlationId": "@correlation.id#"
+  }
+}</Payload>
+            <StatusCode>400</StatusCode>
+            <ReasonPhrase>Bad Request</ReasonPhrase>
+        </Set>
+    </FaultResponse>
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</RaiseFault>

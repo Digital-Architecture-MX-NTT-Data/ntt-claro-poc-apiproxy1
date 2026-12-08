@@ -1,0 +1,13 @@
+# LF: se ejecutan o empaquetan en Linux
+* text=auto
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.xml  text eol=lf
+*.json text eol=lf
+*.py   text eol=lf
+
+# Binarios
+*.zip binary
+*.png binary
+*.jpg binary

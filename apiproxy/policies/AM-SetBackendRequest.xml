@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<AssignMessage continueOnError="false" enabled="true" name="AM-SetBackendRequest">
+    <DisplayName>AM-SetBackendRequest</DisplayName>
+    <Remove>
+        <Headers>
+            <Header name="x-apikey"/>
+            <Header name="x-api-key"/>
+        </Headers>
+    </Remove>
+    <Set>
+        <Headers>
+            <Header name="x-backend-apikey">{private.backend.apikey}</Header>
+            <Header name="x-correlation-id">{correlation.id}</Header>
+            <!-- br: Apigee no lee el cuerpo (415); gzip: llega comprimido al cliente -->
+            <Header name="Accept-Encoding">identity</Header>
+        </Headers>
+    </Set>
+    <IgnoreUnresolvedVariables>false</IgnoreUnresolvedVariables>
+</AssignMessage>

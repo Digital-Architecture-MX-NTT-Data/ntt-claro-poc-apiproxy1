@@ -1,0 +1,107 @@
+name: CI
+on:
+  pull_request:
+    branches: [develop, qa]
+    # Revalida el label release:* al cambiarlo
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_call:
+    outputs:
+      sha256:
+        value: ${{ jobs.validar.outputs.sha256 }}
+permissions:
+  contents: read
+jobs:
+  validar:
+    name: validar
+    runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Lint del proxy (apigeelint)
+        run: |
+          npm install -g apigeelint
+          apigeelint -s apiproxy -f table.js
+
+      - name: XML bien formado
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils
+          find apiproxy -name '*.xml' -print0 | xargs -0 xmllint --noout
+
+      - name: Revisor de fichas (JSON Schema)
+        run: pipx run check-jsonschema --schemafile schemas/env.schema.json config/*/env.json
+
+      - name: Busqueda de secretos (gitleaks)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --no-git --redact -v
+
+      - name: Build del bundle (una sola vez por commit)
+        id: build
+        run: |
+          FILES=$(grep -rl "__BUILD_SHA__" apiproxy || true)
+          if [ -z "$FILES" ]; then
+            echo "::error::No se encontro el placeholder __BUILD_SHA__ en apiproxy/"
+            exit 1
+          fi
+          echo "Inyectando SHA ${GITHUB_SHA} en:"; echo "$FILES"
+          echo "$FILES" | xargs sed -i "s/__BUILD_SHA__/${GITHUB_SHA}/g"
+          zip -qr "poc-customers-${GITHUB_SHA}.zip" apiproxy
+          SUM=$(sha256sum "poc-customers-${GITHUB_SHA}.zip" | cut -d' ' -f1)
+          echo "$SUM  poc-customers-${GITHUB_SHA}.zip" > bundle.sha256
+          echo "sha256=$SUM" >> "$GITHUB_OUTPUT"
+          echo "### Bundle poc-customers-${GITHUB_SHA}.zip" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256: \`$SUM\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bundle
+          path: |
+            poc-customers-*.zip
+            bundle.sha256
+          retention-days: 90
+
+  # develop -> qa
+  flujo:
+    name: flujo de ramas
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # tags
+
+      - name: Validar origen del PR, label de version y despliegue previo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          case "$BASE_REF" in
+            develop)
+              case "$HEAD_REF" in
+                qa) echo "::error::No se integra '$HEAD_REF' hacia develop: el flujo es develop -> qa"; exit 1 ;;
+              esac
+              echo "PR $HEAD_REF -> develop: OK (al hacer merge se despliega en DEV)"
+              ;;
+            qa)
+              [ "$HEAD_REF" = "develop" ] || { echo "::error::Los PR hacia qa solo pueden venir de develop (este viene de '$HEAD_REF')"; exit 1; }
+              BUMP=$(jq -r '[.[] | select(test("^release:(major|minor|patch)$"))] | if length == 1 then .[0] | sub("^release:"; "") else "" end' <<<"$LABELS")
+              [ -n "$BUMP" ] || { echo "::error::El PR hacia qa necesita exactamente un label: release:major, release:minor o release:patch"; exit 1; }
+              LAST=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+              NEXT=$(bash scripts/next-version.sh "${LAST:-v0.0.0}" "$BUMP")
+              if git ls-remote --exit-code --tags origin "refs/tags/$NEXT" > /dev/null; then
+                echo "::error::El tag $NEXT ya existe"; exit 1
+              fi
+              echo "PR develop -> qa: OK. Version al desplegar en QA: $NEXT (ultima ${LAST:-ninguna}, incremento $BUMP)"
+              echo "### Version que se creara en QA: \`$NEXT\` (${LAST:-sin tags} + $BUMP)" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac

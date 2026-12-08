@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<TargetEndpoint name="default">
+    <Description>Backend mock (mockly.me/custom) resuelto por el target server poc-api-backend</Description>
+    <DefaultFaultRule name="default-fault">
+        <Step>
+            <Name>AM-FaultResponse</Name>
+            <Condition>fault.name != "RaiseFault"</Condition>
+        </Step>
+        <Step>
+            <Name>AM-SetCommonHeaders</Name>
+        </Step>
+        <AlwaysEnforce>true</AlwaysEnforce>
+    </DefaultFaultRule>
+    <PreFlow name="PreFlow">
+        <Request>
+            <Step>
+                <Name>KVM-GetBackendKey</Name>
+            </Step>
+            <Step>
+                <Name>AM-SetBackendRequest</Name>
+            </Step>
+        </Request>
+        <Response/>
+    </PreFlow>
+    <Flows/>
+    <PostFlow name="PostFlow">
+        <Request/>
+        <Response>
+            <!-- customer.id solo existe en getCustomer -->
+            <Step>
+                <Name>RF-CustomerNotFound</Name>
+                <Condition>(response.status.code = 404) and (customer.id != null)</Condition>
+            </Step>
+            <Step>
+                <Name>RF-InternalError</Name>
+                <Condition>response.status.code >= 400</Condition>
+            </Step>
+            <Step>
+                <Name>JS-BuildResponse</Name>
+            </Step>
+            <Step>
+                <Name>RF-InternalError</Name>
+                <Condition>backend.invalid = "true"</Condition>
+            </Step>
+        </Response>
+    </PostFlow>
+    <HTTPTargetConnection>
+        <!-- Los errores del backend se tratan en el PostFlow -->
+        <Properties>
+            <Property name="success.codes">1xx,2xx,3xx,4xx,5xx</Property>
+        </Properties>
+        <LoadBalancer>
+            <Server name="poc-api-backend"/>
+        </LoadBalancer>
+        <Path>/custom</Path>
+    </HTTPTargetConnection>
+</TargetEndpoint>

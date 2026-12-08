@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeyValueMapOperations continueOnError="false" enabled="true" name="KVM-GetQuotaConfig" mapIdentifier="poc-api-config">
+    <DisplayName>KVM-GetQuotaConfig</DisplayName>
+    <Scope>environment</Scope>
+    <ExpiryTimeInSecs>60</ExpiryTimeInSecs>
+    <Get assignTo="private.quota.limit">
+        <Key>
+            <Parameter>quota-limit</Parameter>
+        </Key>
+    </Get>
+</KeyValueMapOperations>

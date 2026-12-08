@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ExtractVariables continueOnError="true" enabled="true" name="EV-CustomerPayload">
+    <DisplayName>EV-CustomerPayload</DisplayName>
+    <Source clearPayload="false">request</Source>
+    <JSONPayload>
+        <Variable name="nombre" type="string">
+            <JSONPath>$.nombre</JSONPath>
+        </Variable>
+        <Variable name="documento" type="string">
+            <JSONPath>$.documento</JSONPath>
+        </Variable>
+        <Variable name="segmento" type="string">
+            <JSONPath>$.segmento</JSONPath>
+        </Variable>
+        <Variable name="correo" type="string">
+            <JSONPath>$.correo</JSONPath>
+        </Variable>
+    </JSONPayload>
+    <VariablePrefix>customer</VariablePrefix>
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</ExtractVariables>

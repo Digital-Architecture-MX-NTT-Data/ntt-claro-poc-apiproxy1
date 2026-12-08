@@ -1,0 +1,34 @@
+name: apigee-setup
+description: Autentica contra GCP, exporta APIGEE_TOKEN (enmascarado) e instala apigeecli.
+
+inputs:
+  credentials_json:
+    description: Llave JSON de la service account con permisos sobre Apigee
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Requiere checkout previo
+    - name: Autenticacion en GCP (llave de service account)
+      uses: google-github-actions/auth@v3
+      with:
+        credentials_json: ${{ inputs.credentials_json }}
+      # WIF en lugar de llave: ver README (Prerrequisitos)
+
+    - name: Instalar gcloud
+      uses: google-github-actions/setup-gcloud@v3
+
+    - name: Exportar APIGEE_TOKEN
+      shell: bash
+      run: |
+        TOKEN="$(gcloud auth print-access-token)"
+        echo "::add-mask::${TOKEN}"
+        echo "APIGEE_TOKEN=${TOKEN}" >> "$GITHUB_ENV"
+        echo "APIGEECLI_NO_USAGE=true" >> "$GITHUB_ENV"
+
+    - name: Instalar apigeecli
+      shell: bash
+      run: |
+        curl -sL https://raw.githubusercontent.com/apigee/apigeecli/main/downloadLatest.sh | sh -
+        echo "$HOME/.apigeecli/bin" >> "$GITHUB_PATH"

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Javascript continueOnError="false" enabled="true" name="JS-BuildResponse">
+    <DisplayName>JS-BuildResponse</DisplayName>
+    <!-- __BUILD_SHA__ lo reemplaza el pipeline -->
+    <Properties>
+        <Property name="api">poc-customers</Property>
+        <Property name="build">__BUILD_SHA__</Property>
+    </Properties>
+    <ResourceURL>jsc://build-response.js</ResourceURL>
+</Javascript>

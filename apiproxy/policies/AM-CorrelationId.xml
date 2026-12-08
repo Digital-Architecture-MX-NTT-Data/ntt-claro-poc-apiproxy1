@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<AssignMessage continueOnError="false" enabled="true" name="AM-CorrelationId">
+    <DisplayName>AM-CorrelationId</DisplayName>
+    <AssignVariable>
+        <Name>correlation.id</Name>
+        <Template>{createUuid()}</Template>
+    </AssignVariable>
+    <IgnoreUnresolvedVariables>false</IgnoreUnresolvedVariables>
+</AssignMessage>
